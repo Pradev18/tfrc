@@ -1,5 +1,6 @@
 import "server-only";
 import nodemailer from "nodemailer";
+import type { SendMailOptions } from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 
 function required(name: string): string {
@@ -65,7 +66,7 @@ async function sendWithTransport(
   attempt: SmtpAttempt,
   user: string,
   pass: string,
-  mail: nodemailer.SendMailOptions
+  mail: SendMailOptions
 ): Promise<SMTPTransport.SentMessageInfo> {
   const transporter = nodemailer.createTransport({
     host: attempt.host,
@@ -73,6 +74,9 @@ async function sendWithTransport(
     secure: attempt.secure,
     requireTLS: attempt.requireTLS,
     auth: { user, pass },
+    // Mitigate file/URL access bypass advisories for this SMTP path.
+    disableFileAccess: true,
+    disableUrlAccess: true,
     tls: {
       minVersion: "TLSv1.2",
       // Hostinger shared SMTP intermittently presents mismatched certs on 587.
@@ -119,7 +123,7 @@ export async function sendAdminLoginApprovalEmail(input: {
   const agent = escapeHtml(input.userAgent || "Unknown browser");
   const approvalUrlHtml = escapeHtml(input.approvalUrl);
 
-  const mail: nodemailer.SendMailOptions = {
+  const mail: SendMailOptions = {
     from: { name: fromName, address: fromAddress },
     to: recipients,
     replyTo: fromAddress,

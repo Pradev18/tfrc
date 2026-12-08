@@ -5,9 +5,43 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { processWhatsAppAutomation, welcomeMessage } from "@/lib/whatsapp-cloud/automation";
 import { buildCloudApiBody, sendWhatsAppCloudMessage } from "@/lib/whatsapp-cloud/client";
 import type { WhatsAppBotConfig } from "@/lib/whatsapp-cloud/config";
+import { createSeedDiscovery } from "@/lib/whatsapp-cloud/discovery";
 import { FileMessageReceiptStore } from "@/lib/whatsapp-cloud/idempotency";
 import { isWelcomeGreeting, WELCOME_BODY, WELCOME_BUTTONS } from "@/lib/whatsapp-cloud/replies";
+import { MemoryWhatsAppSessionStore } from "@/lib/whatsapp-cloud/session";
 import { isSyntheticDashboardSample } from "@/lib/whatsapp-cloud/synthetic";
+
+const seedDiscovery = createSeedDiscovery({
+  catalogues: [
+    {
+      id: "env_pets",
+      slug: "pawmart",
+      name: "PawMart",
+      description: "Pet supplies",
+      tagline: "Pets",
+    },
+  ],
+  categories: {
+    pawmart: [{ slug: "food", name: "Pet Food", productCount: 1 }],
+  },
+  products: [
+    {
+      id: "prod_1",
+      environmentId: "env_pets",
+      environmentSlug: "pawmart",
+      shopCategorySlug: "food",
+      productId: "110005860",
+      sku: "DOG-1",
+      slug: "premium-dog-food-110005860",
+      name: "Premium Dog Food",
+      displayPrice: 120,
+      currency: "QAR",
+      isInStock: true,
+      url: "https://tfrcwholesale.com/pawmart/product/premium-dog-food-110005860",
+      whatsappCommerceStatus: "APPROVED",
+    },
+  ],
+});
 
 const PHONE_NUMBER_ID = "100000000000001";
 const BUSINESS_ID = "200000000000002";
@@ -196,22 +230,59 @@ describe("WhatsApp welcome automation", () => {
     expect(sent.to).toBe(RECIPIENT);
   });
 
-  it.each([
-    ["explore_catalogues", "being configured"],
-    ["quick_order", "item code"],
-    ["more_options", "Customer support"],
-  ])("replies to the %s button", async (buttonId, expected) => {
+  it("replies to explore_catalogues with a dynamic catalogue list", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(200, {}));
-    const result = await processWhatsAppAutomation(buttonPayload(buttonId), {
+    const result = await processWhatsAppAutomation(buttonPayload("explore_catalogues"), {
       config: config(),
       store: store(),
+      sessions: new MemoryWhatsAppSessionStore(),
+      discovery: seedDiscovery,
+      fetchImpl,
+    });
+    expect(result.sent).toBe(1);
+    const init = fetchImpl.mock.calls[0][1] as RequestInit;
+    const sent = JSON.parse(String(init.body));
+    expect(sent.type).toBe("interactive");
+    expect(sent.interactive.type).toBe("list");
+    expect(JSON.stringify(sent)).toContain("PawMart");
+  });
+
+  it("replies to quick_order with a search prompt", async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, {}));
+    const result = await processWhatsAppAutomation(buttonPayload("quick_order"), {
+      config: config(),
+      store: store(),
+      sessions: new MemoryWhatsAppSessionStore(),
+      discovery: seedDiscovery,
       fetchImpl,
     });
     expect(result.sent).toBe(1);
     const init = fetchImpl.mock.calls[0][1] as RequestInit;
     const sent = JSON.parse(String(init.body));
     expect(sent.type).toBe("text");
-    expect(sent.text.body).toContain(expected);
+    expect(sent.text.body.toLowerCase()).toContain("item code");
+  });
+
+  it("replies to more_options with language and support choices", async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse(200, {}));
+    const result = await processWhatsAppAutomation(buttonPayload("more_options"), {
+      config: config(),
+      store: store(),
+      sessions: new MemoryWhatsAppSessionStore(),
+      discovery: seedDiscovery,
+      fetchImpl,
+    });
+    expect(result.sent).toBe(1);
+    const init = fetchImpl.mock.calls[0][1] as RequestInit;
+    const sent = JSON.parse(String(init.body));
+    expect(sent.type).toBe("interactive");
+    // More Options uses a list so Previous Inquiries / cart fit Meta button limits.
+    expect(sent.interactive.type).toBe("list");
+    const rowIds =
+      sent.interactive.action?.sections?.[0]?.rows?.map((row: { id: string }) => row.id) ?? [];
+    expect(rowIds.some((id: string) => id.includes("lang") || id === "m:lang")).toBe(true);
+    expect(rowIds).toContain("m:support");
+    expect(rowIds).toContain("m:orders");
   });
 
   it("does not reply to a recipient outside the allowlist", async () => {

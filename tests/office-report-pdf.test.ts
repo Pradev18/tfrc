@@ -73,7 +73,8 @@ describe("office report PDF", () => {
     [21, 3],
   ])("paginates %i lines into %i pages", (lineCount, expectedPages) => {
     const html = buildOfficeReportPdfHtml(fakeReport(lineCount));
-    const sheets = html.match(/class="sheet"/g) ?? [];
+    // Final pages use `class="sheet sheet--final"` — count section opens, not exact attribute equality.
+    const sheets = html.match(/<section class="sheet(?:\s|")/g) ?? [];
     expect(sheets).toHaveLength(expectedPages);
     expect(html).toContain(`Page 1 of ${expectedPages}`);
     expect(html).toContain(`Page ${expectedPages} of ${expectedPages}`);

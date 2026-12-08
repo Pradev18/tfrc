@@ -3,6 +3,7 @@ export type InquiryEventType =
   | "ADD_TO_CART"
   | "REMOVE_FROM_CART"
   | "CART_CHECKOUT"
+  | "WHATSAPP_CHECKOUT_INQUIRY"
   | "PRODUCT_WHATSAPP"
   | "CATALOG_PRODUCT"
   | "MOBILE_ORDER_BAR"
@@ -54,6 +55,7 @@ export function formatInquiryEventLabel(eventType: string): string {
     ADD_TO_CART: "Added to cart",
     REMOVE_FROM_CART: "Removed from cart",
     CART_CHECKOUT: "Cart checkout (WhatsApp)",
+    WHATSAPP_CHECKOUT_INQUIRY: "WhatsApp bot inquiry",
     PRODUCT_WHATSAPP: "Product WhatsApp",
     CATALOG_PRODUCT: "Catalog link",
     MOBILE_ORDER_BAR: "Mobile order bar",

@@ -21,6 +21,7 @@
     "node_modules",
     "prisma/seed.ts",
     "vitest.config.ts",
-    "tests"
+    "tests",
+    "scripts"
   ]
 }

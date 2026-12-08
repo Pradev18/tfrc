@@ -78,11 +78,15 @@ export const authConfig = {
     jwt({ token, user }) {
       if (user) {
         token.roles = (user as { roles?: string[] }).roles ?? [];
+        if (user.id) token.sub = user.id;
       }
       return token;
     },
     session({ session, token }) {
       if (session.user) {
+        if (token.sub) {
+          (session.user as { id?: string }).id = token.sub;
+        }
         (session.user as { roles?: string[] }).roles = (token.roles as string[]) ?? [];
       }
       return session;

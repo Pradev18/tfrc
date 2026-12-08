@@ -42,8 +42,26 @@ export async function GET(request: NextRequest) {
  * Incoming WhatsApp Cloud API events.
  * Replies are sent only when WA_BOT_ENABLED=true and the sender is allowlisted.
  */
+/** Reject oversized webhook bodies before JSON parse / automation work. */
+const MAX_WEBHOOK_BODY_BYTES = 512 * 1024;
+
 export async function POST(request: NextRequest) {
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BODY_BYTES) {
+    return new NextResponse("Payload Too Large", {
+      status: 413,
+      headers: { "Content-Type": "text/plain; charset=utf-8", ...NO_STORE },
+    });
+  }
+
   const rawBody = await request.text();
+  if (Buffer.byteLength(rawBody, "utf8") > MAX_WEBHOOK_BODY_BYTES) {
+    return new NextResponse("Payload Too Large", {
+      status: 413,
+      headers: { "Content-Type": "text/plain; charset=utf-8", ...NO_STORE },
+    });
+  }
+
   const signature = request.headers.get("x-hub-signature-256");
   if (!verifyHubSignature256(rawBody, signature, whatsAppBotAppSecret())) {
     return forbidden();
@@ -67,8 +85,16 @@ export async function POST(request: NextRequest) {
     statuses: summary.statusCount,
   });
 
+  // Hostinger on-demand Node may exit after the response — await all work here.
+  const started = Date.now();
   try {
     const automation = await processWhatsAppAutomation(payload);
+    console.info("[whatsapp-webhook] processed", {
+      durationMs: automation.durationMs ?? Date.now() - started,
+      sent: automation.sent,
+      skipped: automation.skipped,
+      retry: automation.retry,
+    });
     if (automation.retry) {
       return new NextResponse("Retry", {
         status: 500,
@@ -78,6 +104,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("[whatsapp-bot] processing failed", {
       name: error instanceof Error ? error.name : "Error",
+      durationMs: Date.now() - started,
     });
     return new NextResponse("Retry", {
       status: 500,

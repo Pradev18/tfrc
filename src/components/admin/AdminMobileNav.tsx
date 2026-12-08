@@ -12,6 +12,9 @@ const navItems = [
   { href: "/admin/catalogues", label: "Manage catalogues" },
   { href: "/admin/inquiries", label: "Customer activity" },
   { href: "/admin/settings/whatsapp", label: "WhatsApp" },
+  { href: "/admin/whatsapp-eligibility", label: "WhatsApp review" },
+  { href: "/admin/whatsapp-customers", label: "WhatsApp customers" },
+  { href: "/admin/whatsapp-marketing", label: "WhatsApp marketing" },
   { href: "/admin/reports", label: "Report" },
 ];
 

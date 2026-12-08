@@ -2,8 +2,8 @@
 
 Guide for **Hostinger Node.js** (Deployments panel) and **Docker VPS**.
 
-Repository Hostinger must use: https://github.com/Pradev18/tfrc
-(Do not connect Hostinger to `tfrc` — that repo is a copy, not the live deploy source.)
+Repository Hostinger must use: https://github.com/samtfrc-projects/tfrc (Git remote `samtfrc`)
+Branch: `main`. Do not connect Hostinger to `Pradev18/tfrc` (`origin`) or the unrelated `hostinger` remote.
 
 ---
 
@@ -15,15 +15,16 @@ Use these **exact settings** in **Websites → tfrcwholesale.com → Deployments
 |---------|--------|
 | Framework | Next.js |
 | Branch | `main` |
-| **Node version** | **20.x** (not 22 — more stable for builds) |
+| **Node version** | **22.x** (match Hostinger panel; verify on deploy) |
 | Root directory | `./` |
-| **Build command** | `npm run build` |
+| **Build command** | `TFRC_PRUNE_DEV=1 npm run build:release` |
 | Package manager | `npm` |
 | **Output directory** | `.next` |
-| **Start command** | `npm start` ← must be this (creates/copies the database) |
+| **Start command** | `npm run start:release` |
 
-> Critical: Start command must be **`npm start`**, not `next start`.  
-> `npm start` copies the product database before the app boots. Without it, `/pawmart` returns 500 while `/` still looks fine.
+> Critical: Prefer **`build:release` / `start:release`**. They skip `prisma db push`, password changes, seed and backfill.  
+> `TFRC_PRUNE_DEV=1` removes development packages (including vitest/tinypool) after a successful compile so they are not left on the Hostinger runtime filesystem. `.npmrc` keeps `production=false` only so install can complete Next/Prisma tooling before that prune.  
+> Avoid plain `npm run build` / `npm start` while those still invoke `ensure-prod-db` against Neon.
 
 ### Environment variables (Hostinger panel)
 

@@ -7,6 +7,7 @@
  * Next.js image build. Catalogue export only reads the database.
  */
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,4 +38,39 @@ for (const [command, args, extra] of steps) {
     shell: Boolean(extra?.shell),
   });
   if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
+/**
+ * Hostinger installs with `.npmrc production=false` so Next builds get tooling.
+ * After a successful compile, prune development packages (vitest/tinypool/eslint)
+ * so they are not left on the production runtime filesystem.
+ * Enable with: TFRC_PRUNE_DEV=1 npm run build:release
+ */
+if (process.env.TFRC_PRUNE_DEV === "1") {
+  console.log(
+    "[build:release] Pruning development dependencies (TFRC_PRUNE_DEV=1; temporarily ignores .npmrc production=false)."
+  );
+  // Project `.npmrc` sets production=false for Hostinger installs. That setting
+  // also prevents `npm prune --omit=dev` from removing vitest/tinypool, so the
+  // file is moved aside for the prune only.
+  const npmrcPath = path.join(root, ".npmrc");
+  const npmrcBackup = path.join(root, `.npmrc.tfrc-prune-${process.pid}`);
+  let moved = false;
+  try {
+    if (fs.existsSync(npmrcPath)) {
+      fs.renameSync(npmrcPath, npmrcBackup);
+      moved = true;
+    }
+    const prune = spawnSync("npm", ["prune", "--omit=dev"], {
+      cwd: root,
+      stdio: "inherit",
+      env: { ...env, npm_config_production: "true" },
+      shell: true,
+    });
+    if (prune.status !== 0) process.exit(prune.status ?? 1);
+  } finally {
+    if (moved && fs.existsSync(npmrcBackup)) {
+      fs.renameSync(npmrcBackup, npmrcPath);
+    }
+  }
 }

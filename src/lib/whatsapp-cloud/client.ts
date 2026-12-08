@@ -6,10 +6,21 @@ export type OutboundMessage =
       type: "interactive_buttons";
       body: string;
       buttons: Array<{ id: string; title: string }>;
+    }
+  | {
+      type: "interactive_list";
+      header?: string;
+      body: string;
+      footer?: string;
+      button: string;
+      sections: Array<{
+        title?: string;
+        rows: Array<{ id: string; title: string; description?: string }>;
+      }>;
     };
 
 export type SendWhatsAppResult =
-  | { ok: true }
+  | { ok: true; graphMessageId?: string }
   | {
       ok: false;
       reason: "missing_token" | "missing_phone_number_id" | "expired_token" | "graph_error" | "timeout" | "network";
@@ -32,16 +43,39 @@ export function buildCloudApiBody(to: string, message: OutboundMessage): Record<
   if (message.type === "text") {
     return { ...base, type: "text", text: { preview_url: false, body: message.text } };
   }
+  if (message.type === "interactive_buttons") {
+    return {
+      ...base,
+      type: "interactive",
+      interactive: {
+        type: "button",
+        body: { text: message.body },
+        action: {
+          buttons: message.buttons.map((button) => ({
+            type: "reply",
+            reply: { id: button.id, title: button.title },
+          })),
+        },
+      },
+    };
+  }
   return {
     ...base,
     type: "interactive",
     interactive: {
-      type: "button",
+      type: "list",
+      ...(message.header ? { header: { type: "text", text: message.header } } : {}),
       body: { text: message.body },
+      ...(message.footer ? { footer: { text: message.footer } } : {}),
       action: {
-        buttons: message.buttons.map((button) => ({
-          type: "reply",
-          reply: { id: button.id, title: button.title },
+        button: message.button,
+        sections: message.sections.map((section) => ({
+          ...(section.title ? { title: section.title } : {}),
+          rows: section.rows.map((row) => ({
+            id: row.id,
+            title: row.title,
+            ...(row.description ? { description: row.description } : {}),
+          })),
         })),
       },
     },
@@ -76,7 +110,15 @@ export async function sendWhatsAppCloudMessage(input: {
       signal: controller.signal,
     });
     const payload = (await response.json().catch(() => ({}))) as unknown;
-    if (response.ok) return { ok: true };
+    if (response.ok) {
+      let graphMessageId: string | undefined;
+      if (isRecord(payload) && Array.isArray(payload.messages) && isRecord(payload.messages[0])) {
+        const id = payload.messages[0].id;
+        if (typeof id === "string" && id.length > 0) graphMessageId = id;
+      }
+      // Graph HTTP 200 means accepted for send — not delivery or read receipts.
+      return { ok: true, graphMessageId };
+    }
 
     const graphCode =
       isRecord(payload) && isRecord(payload.error) && typeof payload.error.code === "number"
