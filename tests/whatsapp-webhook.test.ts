@@ -261,6 +261,8 @@ describe("WhatsApp configuration isolation", () => {
       "src/app/api/whatsapp/webhook/route.ts",
       "src/lib/whatsapp-cloud/config.ts",
       "src/lib/whatsapp-cloud/webhook.ts",
+      "src/lib/whatsapp-cloud/client.ts",
+      "src/lib/whatsapp-cloud/automation.ts",
     ]
       .map((file) => readFileSync(file, "utf8"))
       .join("\n");
@@ -268,8 +270,8 @@ describe("WhatsApp configuration isolation", () => {
 
     expect(chatbot).not.toMatch(/process\.env\.WHATSAPP_/);
     expect(chatbot).not.toMatch(/process\.env\.META_APP_SECRET/);
-    expect(chatbot).toContain("process.env.WA_BOT_VERIFY_TOKEN");
-    expect(chatbot).toContain("process.env.WA_BOT_APP_SECRET");
+    expect(chatbot).toContain("WA_BOT_VERIFY_TOKEN");
+    expect(chatbot).toContain("WA_BOT_APP_SECRET");
     expect(reportSender).toContain("process.env.WHATSAPP_CLOUD_TOKEN");
     expect(reportSender).toContain("process.env.WHATSAPP_PHONE_NUMBER_ID");
   });

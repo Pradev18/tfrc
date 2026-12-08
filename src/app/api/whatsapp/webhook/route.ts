@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { processWhatsAppAutomation } from "@/lib/whatsapp-cloud/automation";
 import {
   whatsAppBotAppSecret,
   whatsAppBotVerifyToken,
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
 
 /**
  * Incoming WhatsApp Cloud API events.
- * Phase 1 acknowledges signed events only. It does not reply or write to the database.
+ * Replies are sent only when WA_BOT_ENABLED=true and the sender is allowlisted.
  */
 export async function POST(request: NextRequest) {
   const rawBody = await request.text();
@@ -65,6 +66,24 @@ export async function POST(request: NextRequest) {
     text: summary.textCount,
     statuses: summary.statusCount,
   });
+
+  try {
+    const automation = await processWhatsAppAutomation(payload);
+    if (automation.retry) {
+      return new NextResponse("Retry", {
+        status: 500,
+        headers: { "Content-Type": "text/plain; charset=utf-8", ...NO_STORE },
+      });
+    }
+  } catch (error) {
+    console.error("[whatsapp-bot] processing failed", {
+      name: error instanceof Error ? error.name : "Error",
+    });
+    return new NextResponse("Retry", {
+      status: 500,
+      headers: { "Content-Type": "text/plain; charset=utf-8", ...NO_STORE },
+    });
+  }
 
   return new NextResponse(null, { status: 200, headers: NO_STORE });
 }
