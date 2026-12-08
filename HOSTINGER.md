@@ -17,14 +17,15 @@ Use these **exact settings** in **Websites → tfrcwholesale.com → Deployments
 | Branch | `main` |
 | **Node version** | **22.x** (match Hostinger panel; verify on deploy) |
 | Root directory | `./` |
-| **Build command** | `TFRC_PRUNE_DEV=1 npm run build:release` |
+| **Build command** | `TFRC_PRUNE_DEV=1 npm run build` |
 | Package manager | `npm` |
 | **Output directory** | `.next` |
-| **Start command** | `npm run start:release` |
+| **Start command** | `npm start` |
 
-> Critical: Prefer **`build:release` / `start:release`**. They skip `prisma db push`, password changes, seed and backfill.  
+> Critical: Default **`npm run build` / `npm start`** are the safe release scripts (same as `build:release` / `start:release`). They skip `prisma db push`, password changes, seed and backfill.  
+> Release builds set `TFRC_STANDALONE=1` and stage `public` / `.next/static` / workers / catalogue cache into `.next/standalone` so Hostinger’s managed standalone `server.js` restart stays compatible (no `ensure-prod-db` on that path).  
 > `TFRC_PRUNE_DEV=1` removes development packages (including vitest/tinypool) after a successful compile so they are not left on the Hostinger runtime filesystem. `.npmrc` keeps `production=false` only so install can complete Next/Prisma tooling before that prune.  
-> Avoid plain `npm run build` / `npm start` while those still invoke `ensure-prod-db` against Neon.
+> Do **not** run `npm run hostinger:setup` on Neon during routine deploys — it still calls `ensure-prod-db` (`prisma db push`). Use it only for an explicit one-time bootstrap when approved.
 
 ### Environment variables (Hostinger panel)
 

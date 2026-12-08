@@ -14,7 +14,7 @@ Ship a secure WhatsApp Cloud API shopping assistant for TFRC Wholesale (Qatar) i
 | ORM | Prisma 6.19.3 |
 | DB | Neon PostgreSQL |
 | Host | Hostinger Node 22.x |
-| Build / start | `TFRC_PRUNE_DEV=1 npm run build:release` / `npm run start:release` |
+| Build / start | `TFRC_PRUNE_DEV=1 npm run build` / `npm start` |
 | Local release | **READY** (2026-12-08) — external gates remain |
 | Bot env namespace | `WA_BOT_*` (never overwrite `WHATSAPP_*`) |
 | Webhook | `https://tfrcwholesale.com/api/whatsapp/webhook` |

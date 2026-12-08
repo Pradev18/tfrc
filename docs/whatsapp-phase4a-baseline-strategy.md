@@ -48,7 +48,7 @@ Applying only the WhatsApp SQL (or only that migration folder) on an empty datab
 
 ## Hostinger
 
-Use `npm run build:release` / `npm run start:release` only. Do **not** use `npm run build` / `npm start` while WhatsApp models exist in `schema.prisma` — those call `ensure-prod-db.mjs` → `prisma db push`.
+Use `npm run build` / `npm start` (safe release path; aliases `build:release` / `start:release`). Do **not** run `npm run hostinger:setup` / `ensure-prod-db.mjs` against Neon during routine deploys — that still runs `prisma db push`.
 
 ## Explicit non-actions
 

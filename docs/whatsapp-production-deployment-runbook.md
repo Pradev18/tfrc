@@ -7,8 +7,8 @@ Companion: `docs/whatsapp-final-release-checklist.md`
 
 1. Hostinger Git source: `https://github.com/samtfrc-projects/tfrc` branch `main` (remote name **`samtfrc`**). Do not use `origin` (`Pradev18/tfrc`) or `hostinger` (unrelated).
 2. Node.js **22.x**.
-3. Build: **`TFRC_PRUNE_DEV=1 npm run build:release`**
-4. Start: **`npm run start:release`**
+3. Build: **`TFRC_PRUNE_DEV=1 npm run build`**
+4. Start: **`npm start`** (Hostinger may launch standalone `server.js` itself; build stages that output)
 5. First deploy: `WA_BOT_ENABLED=false`, `WA_BOT_STAFF_MESSAGING_ENABLED=false`.
 6. Preserve `WHATSAPP_*` PDF sender variables and `NEXT_PUBLIC_WHATSAPP_PHONE`.
 7. Owner acknowledgment of residual zod GHSA (CVE rejected) per security audit.
@@ -140,8 +140,8 @@ Do not force-push. Do not change remotes. Do not push to `origin`.
 | Node | 22.x |
 | Root | `./` |
 | Output | `.next` |
-| Build | `TFRC_PRUNE_DEV=1 npm run build:release` |
-| Start | `npm run start:release` |
+| Build | `TFRC_PRUNE_DEV=1 npm run build` |
+| Start | `npm start` |
 
 Post-deploy smoke (bot disabled): homepage, PawMart, Pro Tools, Kitchen & Home, admin redirect, legal pages, webhook 403 without signature, PDF module still configured via `WHATSAPP_*`.
 

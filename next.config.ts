@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
-const isDocker = process.env.DOCKER_BUILD === "true";
+const useStandalone =
+  process.env.DOCKER_BUILD === "true" || process.env.TFRC_STANDALONE === "1";
 
 const nextConfig: NextConfig = {
-  ...(isDocker ? { output: "standalone" as const } : {}),
+  ...(useStandalone ? { output: "standalone" as const } : {}),
   poweredByHeader: false,
   eslint: {
     ignoreDuringBuilds: true,
