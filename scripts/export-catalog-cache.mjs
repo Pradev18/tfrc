@@ -19,9 +19,14 @@ import {
 } from "./lib/db-location.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const lockedDatabaseUrl =
+  process.env.TFRC_DATABASE_URL_LOCKED === "1" ? process.env.DATABASE_URL : undefined;
 loadEnv({ path: path.join(root, ".env") });
 loadEnv({ path: path.join(root, ".env.local"), override: true });
 loadEnv({ path: path.join(root, "prisma", ".env") });
+if (lockedDatabaseUrl) {
+  process.env.DATABASE_URL = lockedDatabaseUrl;
+}
 
 const dbUrl = normalizeDatabaseUrl(process.env.DATABASE_URL);
 const isExternal = /^(postgresql|postgres|mysql|sqlserver):\/\//i.test(dbUrl);

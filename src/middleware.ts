@@ -23,6 +23,8 @@ export default auth((request) => {
 });
 
 export const config = {
+  // /api/whatsapp/webhook is intentionally omitted. Meta calls it with no session.
+  // Keep this an allowlist. A broad /api matcher would attach auth cookies to that callback.
   matcher: [
     "/admin/:path*",
     "/api/admin/:path*",

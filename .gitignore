@@ -53,6 +53,9 @@ yarn-error.log*
 .env.production
 .env*.upload
 
+# credential screenshots — never commit
+/access key of cloud.png
+
 # vercel
 .vercel
 
