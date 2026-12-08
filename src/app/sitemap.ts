@@ -25,6 +25,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     { url: baseUrl, lastModified: new Date(), changeFrequency: "daily", priority: 1 },
+    { url: `${baseUrl}/privacy-policy`, lastModified: new Date("2026-12-08"), changeFrequency: "yearly", priority: 0.3 },
+    { url: `${baseUrl}/terms-of-service`, lastModified: new Date("2026-12-08"), changeFrequency: "yearly", priority: 0.3 },
+    { url: `${baseUrl}/data-deletion`, lastModified: new Date("2026-12-08"), changeFrequency: "yearly", priority: 0.3 },
     ...environments.flatMap((env) => [
       {
         url: `${baseUrl}/${env.slug}`,

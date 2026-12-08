@@ -157,6 +157,13 @@ export const en = {
     openCartAria: "Open cart, {count} items",
   },
 
+  legal: {
+    nav: "Policies",
+    privacy: "Privacy policy",
+    terms: "Terms of service",
+    deletion: "Data deletion",
+  },
+
   common: {
     byTfrc: "by TFRC",
     loading: "Loading…",

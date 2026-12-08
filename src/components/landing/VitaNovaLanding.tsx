@@ -5,6 +5,7 @@ import { LandingHero } from "@/components/landing/LandingHero";
 import { TfrcBrand } from "@/components/brand/TfrcBrand";
 import { TfrcStaffLink } from "@/components/public/TfrcStaffLink";
 import { useT } from "@/context/LanguageContext";
+import { LegalLinks } from "@/components/legal/LegalLinks";
 import type { LandingPortal } from "@/lib/platform-images";
 import type { WhatsAppSettings } from "@/lib/whatsapp";
 
@@ -44,6 +45,10 @@ export function VitaNovaLanding({
         <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-[#9c9690]">
           {t("store.copyright", { year: new Date().getFullYear() })}
         </p>
+        <LegalLinks
+          className="mt-3 justify-center"
+          linkClassName="text-[11px] text-[#6b6560] hover:text-[#141414]"
+        />
         <div className="mt-3">
           <TfrcStaffLink />
         </div>

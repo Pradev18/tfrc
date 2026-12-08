@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { TfrcBrand } from "@/components/brand/TfrcBrand";
 import { useT } from "@/context/LanguageContext";
+import { LegalLinks } from "@/components/legal/LegalLinks";
 
 interface StoreFooterI18nProps {
   environmentSlug: string;
@@ -79,7 +80,11 @@ export function StoreFooterI18n({
         </div>
       </div>
 
-      <p className="mt-8 text-center text-[11px] opacity-40">
+      <LegalLinks
+        className="mt-8 justify-center"
+        linkClassName="text-xs opacity-70 hover:opacity-100"
+      />
+      <p className="mt-4 text-center text-[11px] opacity-40">
         {t("store.copyright", { year: new Date().getFullYear() })}
       </p>
     </>

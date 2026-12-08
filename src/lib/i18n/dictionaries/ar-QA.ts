@@ -158,6 +158,13 @@ export const arQA: Dictionary = {
     openCartAria: "فتح السلة، {count} قطعة",
   },
 
+  legal: {
+    nav: "السياسات",
+    privacy: "سياسة الخصوصية",
+    terms: "شروط الخدمة",
+    deletion: "حذف البيانات",
+  },
+
   common: {
     byTfrc: "من TFRC",
     loading: "جاري التحميل…",

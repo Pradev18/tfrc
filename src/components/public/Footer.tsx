@@ -6,6 +6,7 @@ import { getActiveEnvironments } from "@/services/environment.service";
 import { getEnvVisual } from "@/lib/env-visuals";
 import { EnvIcon } from "@/components/public/EnvIcon";
 import { TfrcStaffLink } from "@/components/public/TfrcStaffLink";
+import { LegalLinks } from "@/components/legal/LegalLinks";
 
 export async function Footer() {
   const [settings, socialLinks, waSettings, activeEnvs] = await Promise.all([
@@ -124,7 +125,12 @@ export async function Footer() {
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 md:flex-row">
+        <LegalLinks
+          className="mt-14 border-t border-white/10 pt-8"
+          linkClassName="text-sm text-white/65 transition-colors hover:text-white"
+        />
+
+        <div className="mt-8 flex flex-col items-center justify-between gap-4 md:flex-row">
           <p className="text-[11px] text-white/35">
             © {new Date().getFullYear()} {PLATFORM.fullName}. Qatar.
           </p>
