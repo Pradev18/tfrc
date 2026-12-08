@@ -4,6 +4,7 @@ import { arQA } from "@/lib/i18n/dictionaries/ar-QA";
 import { en } from "@/lib/i18n/dictionaries/en";
 import { PLATFORM } from "@/lib/environments";
 import { getLegalPage, LEGAL_PAGE_IDS, legalSectionIds } from "@/lib/legal/copy";
+import { legalPageForSlug } from "@/lib/legal/routes";
 
 const FORBIDDEN = [
   /CR\s*\d/i,
@@ -46,9 +47,15 @@ describe("legal pages", () => {
     const middleware = readFileSync("src/middleware.ts", "utf8");
     expect(middleware).not.toMatch(/privacy-policy|terms-of-service|data-deletion/);
     for (const route of ["privacy-policy", "terms-of-service", "data-deletion"]) {
-      const source = readFileSync(`src/app/(public)/${route}/page.tsx`, "utf8");
-      expect(source).toContain(`path: "/${route}"`);
+      const source = readFileSync(`src/app/(legal)/${route}/page.tsx`, "utf8");
+      expect(source).toContain("buildPageMetadata");
+      expect(legalPageForSlug(route)).toBeTruthy();
     }
+    const storePage = readFileSync("src/app/(store)/[environment]/page.tsx", "utf8");
+    const legalGuard = storePage.indexOf("legalPageForSlug");
+    const catalogueMiss = storePage.indexOf("if (!environment) notFound()");
+    expect(legalGuard).toBeGreaterThan(-1);
+    expect(legalGuard).toBeLessThan(catalogueMiss);
     const document = readFileSync("src/components/legal/LegalDocument.tsx", "utf8");
     expect(document).toContain("PLATFORM.email");
     expect(document).toContain('href="/contact"');

@@ -10,6 +10,8 @@ import { STORE_PAGE_SIZE } from "@/lib/store-constants";
 import type { InitialStoreFeed } from "@/hooks/useStoreProductFeed";
 import { brandsForStrip } from "@/lib/brand-strip";
 import prisma from "@/lib/db";
+import { LegalDocument } from "@/components/legal/LegalDocument";
+import { legalPageForSlug } from "@/lib/legal/routes";
 
 export const revalidate = 30;
 
@@ -77,6 +79,9 @@ function getActiveProductCountFromCache(slug: string) {
 
 export default async function EnvironmentHomePage({ params }: PageProps) {
   const { environment: slug } = await params;
+  const legalPage = legalPageForSlug(slug);
+  if (legalPage) return <LegalDocument page={legalPage} />;
+
   const environment = await resolveEnvironment(slug);
   if (!environment) notFound();
 

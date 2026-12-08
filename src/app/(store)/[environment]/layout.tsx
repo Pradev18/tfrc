@@ -13,6 +13,7 @@ import { buildPageMetadata } from "@/lib/meta-seo";
 import { getEnvironmentHeroImages } from "@/services/category.service";
 import { getEnvVisual, envStyle } from "@/lib/env-visuals";
 import { getEnvironmentConfig } from "@/lib/environments";
+import { legalPageForSlug, LEGAL_METADATA } from "@/lib/legal/routes";
 import { CustomerActivityTracker } from "@/components/analytics/CustomerActivityTracker";
 import {
   hasCatalogueUnlockCookie,
@@ -52,6 +53,8 @@ function StoreHeaderFallback({ environment }: { environment: ParsedEnvironment }
 export async function generateMetadata({ params }: LayoutProps): Promise<Metadata> {
   try {
     const { environment: slug } = await params;
+    const legalPage = legalPageForSlug(slug);
+    if (legalPage) return buildPageMetadata(LEGAL_METADATA[legalPage]);
     if (!(await isValidEnvironmentSlug(slug))) return { title: "Not Found" };
     const env = await resolveEnvironment(slug);
     if (!env) return { title: "Not Found" };
@@ -77,6 +80,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
 
 export default async function EnvironmentLayout({ children, params }: LayoutProps) {
   const { environment: slug } = await params;
+  if (legalPageForSlug(slug)) return children;
 
   let environment = null;
   try {
