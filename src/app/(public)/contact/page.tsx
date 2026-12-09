@@ -4,6 +4,7 @@ import { getWhatsAppSettings } from "@/lib/whatsapp.server";
 import { getSocialLinks } from "@/services/settings.service";
 import { PLATFORM } from "@/lib/environments";
 import { buildPageMetadata } from "@/lib/meta-seo";
+import { BUSINESS_RELATIONSHIP_DISCLOSURE } from "@/lib/site-config";
 
 export const metadata: Metadata = buildPageMetadata({
   title: `Contact ${PLATFORM.fullName}`,
@@ -31,6 +32,9 @@ export default async function ContactPage() {
       <p className="mt-4 max-w-xl text-text-muted">
         Get in touch with {PLATFORM.fullName} for product enquiries, availability, and wholesale
         orders.
+      </p>
+      <p className="mt-4 max-w-xl text-base leading-relaxed text-text-muted">
+        {BUSINESS_RELATIONSHIP_DISCLOSURE}
       </p>
 
       <div className="mt-8 space-y-4">

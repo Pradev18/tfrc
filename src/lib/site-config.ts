@@ -2,6 +2,10 @@
 
 const CANONICAL_SITE_URL = "https://tfrcwholesale.com";
 
+/** Public business-relationship disclosure for Meta verification. */
+export const BUSINESS_RELATIONSHIP_DISCLOSURE =
+  "Golden Camping Trading is a reseller of TFRC products in Qatar.";
+
 /** All public links use the single TFRC production domain. */
 export function normalizePublicSiteUrl(url: string): string {
   const trimmed = url.trim().replace(/\/$/, "");

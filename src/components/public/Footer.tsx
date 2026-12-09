@@ -7,6 +7,7 @@ import { getEnvVisual } from "@/lib/env-visuals";
 import { EnvIcon } from "@/components/public/EnvIcon";
 import { TfrcStaffLink } from "@/components/public/TfrcStaffLink";
 import { LegalLinks } from "@/components/legal/LegalLinks";
+import { BUSINESS_RELATIONSHIP_DISCLOSURE } from "@/lib/site-config";
 
 export async function Footer() {
   const [settings, socialLinks, waSettings, activeEnvs] = await Promise.all([
@@ -40,6 +41,9 @@ export async function Footer() {
             </div>
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-white/60">
               {tagline}
+            </p>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-white/55">
+              {BUSINESS_RELATIONSHIP_DISCLOSURE}
             </p>
             <a
               href={waHref}

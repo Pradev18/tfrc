@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LanguageSwitcher } from "@/components/i18n/LanguageSwitcher";
 import { LegalLinks } from "@/components/legal/LegalLinks";
 import { PLATFORM } from "@/lib/environments";
+import { BUSINESS_RELATIONSHIP_DISCLOSURE } from "@/lib/site-config";
 
 /**
  * Legal pages stay outside the catalogue layout.
@@ -28,6 +29,9 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
           <a href={`mailto:${PLATFORM.email}`} className="text-sm text-[#6b6560] hover:text-[#141414]">
             {PLATFORM.email}
           </a>
+          <p className="max-w-md text-center text-[11px] leading-relaxed text-[#9c9690]">
+            {BUSINESS_RELATIONSHIP_DISCLOSURE}
+          </p>
           <p className="text-[11px] text-[#9c9690]">
             © {new Date().getFullYear()} {PLATFORM.fullName}. Qatar.
           </p>

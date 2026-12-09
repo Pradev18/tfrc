@@ -4,6 +4,7 @@ import Link from "next/link";
 import { TfrcBrand } from "@/components/brand/TfrcBrand";
 import { useT } from "@/context/LanguageContext";
 import { LegalLinks } from "@/components/legal/LegalLinks";
+import { BUSINESS_RELATIONSHIP_DISCLOSURE } from "@/lib/site-config";
 
 interface StoreFooterI18nProps {
   environmentSlug: string;
@@ -31,6 +32,9 @@ export function StoreFooterI18n({
           />
           <p className="mt-2 text-sm font-semibold opacity-95">{displayName}</p>
           <p className="mt-1 text-xs opacity-60">{t("store.footerTagline")}</p>
+          <p className="mt-2 text-xs leading-relaxed opacity-55">
+            {BUSINESS_RELATIONSHIP_DISCLOSURE}
+          </p>
           <a
             href={waHref}
             target="_blank"

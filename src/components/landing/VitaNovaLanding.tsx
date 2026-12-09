@@ -6,6 +6,7 @@ import { TfrcBrand } from "@/components/brand/TfrcBrand";
 import { TfrcStaffLink } from "@/components/public/TfrcStaffLink";
 import { useT } from "@/context/LanguageContext";
 import { LegalLinks } from "@/components/legal/LegalLinks";
+import { BUSINESS_RELATIONSHIP_DISCLOSURE } from "@/lib/site-config";
 import type { LandingPortal } from "@/lib/platform-images";
 import type { WhatsAppSettings } from "@/lib/whatsapp";
 
@@ -42,6 +43,9 @@ export function VitaNovaLanding({
           />
         </div>
         <p className="mt-2 text-[11px] text-[#6b6560]">{t("landing.onlineCatalogues")}</p>
+        <p className="mx-auto mt-2 max-w-md text-[11px] leading-relaxed text-[#6b6560]">
+          {BUSINESS_RELATIONSHIP_DISCLOSURE}
+        </p>
         <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-[#9c9690]">
           {t("store.copyright", { year: new Date().getFullYear() })}
         </p>
