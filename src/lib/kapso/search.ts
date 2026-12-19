@@ -90,9 +90,17 @@ export function kapsoQueryTokens(query: string): string[] {
 }
 
 export function aliasesForKapsoToken(token: string): string[] {
-  const aliases = new Set<string>([token, stemEnglishToken(token), stripArabicPrefix(token)]);
+  const stripped = stripArabicPrefix(token);
+  const aliases = new Set<string>([token, stemEnglishToken(token)]);
+  // Keep the original Arabic token. Blind prefix stripping can destroy short words
+  // such as أليفة / اليفة and must not be the only lookup key.
+  if (stripped.length >= 3) aliases.add(stripped);
   for (const value of [...aliases]) {
     for (const alias of SEARCH_ALIASES[value] ?? []) {
+      aliases.add(alias.toLowerCase());
+    }
+    const normalizedAlias = value.replace(/[أإآ]/g, "ا");
+    for (const alias of SEARCH_ALIASES[normalizedAlias] ?? []) {
       aliases.add(alias.toLowerCase());
     }
   }
