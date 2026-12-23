@@ -5,6 +5,8 @@ import { type ShopCategoryDef } from "@/lib/shop-categories";
 import { removeCachedEnvironment } from "@/lib/catalog-cache";
 import type { Environment, EnvironmentStatus } from "@prisma/client";
 import { isCatalogueLockedFromSettings } from "@/lib/catalogue-lock";
+import { WHATSAPP_AUTO_APPROVE_SETTING } from "@/lib/whatsapp-eligibility-bulk";
+import { isWhatsAppAutoApproveAllEnabled } from "@/services/whatsapp-eligibility-admin.service";
 
 export interface CreateCatalogueInput {
   name: string;
@@ -143,9 +145,11 @@ export async function createCatalogue(input: CreateCatalogueInput, userId?: stri
   await assertCatalogueIdentityAvailable({ name: input.name, slug });
 
   const maxOrder = await prisma.environment.aggregate({ _max: { sortOrder: true } });
+  const autoApprove = await isWhatsAppAutoApproveAllEnabled().catch(() => false);
   const settings = JSON.stringify({
     heroHeadline: input.heroHeadline ?? input.tagline ?? input.name,
     ctaLabel: `Explore ${input.name}`,
+    ...(autoApprove ? { [WHATSAPP_AUTO_APPROVE_SETTING]: true } : {}),
   });
 
   const env = await prisma.environment.create({

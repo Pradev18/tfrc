@@ -17,6 +17,7 @@ import {
 } from "@/lib/import/catalog-parser";
 import { ProductStatus } from "@prisma/client";
 import { generateShopCategories, updateCatalogue } from "@/services/catalogue-admin.service";
+import { autoApproveImportedCatalogueWhatsAppProducts } from "@/services/whatsapp-eligibility-admin.service";
 import {
   classifyProductVariants,
   compareVariantLabels,
@@ -877,6 +878,10 @@ export async function processCatalogueImportChunk(jobId: string) {
   // Shop categories only — storefront cache refresh is deferred to the API route
   // `after()` so the import HTTP response returns as soon as rows are committed.
   await generateShopCategories(payload.environmentId, payload.environmentSlug);
+  await autoApproveImportedCatalogueWhatsAppProducts({
+    environmentId: payload.environmentId,
+    reviewerId: payload.userId,
+  });
 
   await prisma.importJob.update({
     where: { id: jobId },

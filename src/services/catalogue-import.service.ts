@@ -8,6 +8,7 @@ import {
 } from "@/lib/import/catalog-parser";
 import { Prisma, ProductStatus } from "@prisma/client";
 import { generateShopCategories, updateCatalogue } from "@/services/catalogue-admin.service";
+import { autoApproveImportedCatalogueWhatsAppProducts } from "@/services/whatsapp-eligibility-admin.service";
 import { persistRuntimeCatalogueDataSafely } from "@/lib/persist-runtime-data.server";
 import {
   classifyProductVariants,
@@ -500,6 +501,10 @@ export async function importCatalogueExcel(options: ImportCatalogueOptions) {
 
   await updateCatalogue(environmentId, { status: "ACTIVE" }, userId);
   await generateShopCategories(environmentId, environmentSlug);
+  await autoApproveImportedCatalogueWhatsAppProducts({
+    environmentId,
+    reviewerId: userId,
+  });
   // Must finish before the storefront can serve filters — never leave stale cache.
   await persistRuntimeCatalogueDataSafely();
 

@@ -101,6 +101,7 @@ export async function PATCH(req: NextRequest) {
         notes,
         reviewerId,
         reviewerEmail: session.user?.email,
+        scopeTotal: typeof record.scopeTotal === "number" ? record.scopeTotal : undefined,
       });
       if (!result.ok) {
         return NextResponse.json({ error: "Catalogue not found." }, { status: 404, headers: NO_STORE });

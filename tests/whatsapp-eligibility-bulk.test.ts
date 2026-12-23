@@ -1,25 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { decideBulkWhatsAppApprove } from "@/lib/whatsapp-eligibility-bulk";
-
-const active = {
-  status: "ACTIVE",
-  deletedAt: null,
-  name: "Premium Dog Food 15kg",
-  slug: "premium-dog-food",
-  policyBlocked: false,
-  reviewStatus: "UNREVIEWED",
-  needsReReview: false,
-};
+import {
+  catalogueHasWhatsAppAutoApprove,
+  decideBulkWhatsAppApprove,
+  withWhatsAppAutoApprove,
+} from "@/lib/whatsapp-eligibility-bulk";
 
 describe("WhatsApp bulk catalogue approve", () => {
-  it("approves unreviewed active products", () => {
-    expect(decideBulkWhatsAppApprove(active)).toBe("approve");
+  it("approves unreviewed products", () => {
+    expect(
+      decideBulkWhatsAppApprove({
+        deletedAt: null,
+        reviewStatus: "UNREVIEWED",
+        needsReReview: false,
+      })
+    ).toBe("approve");
+  });
+
+  it("approves restricted products so the catalogue selection is complete", () => {
+    expect(
+      decideBulkWhatsAppApprove({
+        deletedAt: null,
+        reviewStatus: "RESTRICTED",
+        needsReReview: false,
+      })
+    ).toBe("approve");
   });
 
   it("re-approves products whose content hash changed", () => {
     expect(
       decideBulkWhatsAppApprove({
-        ...active,
+        deletedAt: null,
         reviewStatus: "APPROVED",
         needsReReview: true,
       })
@@ -29,22 +39,26 @@ describe("WhatsApp bulk catalogue approve", () => {
   it("leaves already approved products unchanged", () => {
     expect(
       decideBulkWhatsAppApprove({
-        ...active,
+        deletedAt: null,
         reviewStatus: "APPROVED",
         needsReReview: false,
       })
     ).toBe("already_approved");
   });
 
-  it("does not approve restricted, policy-blocked, or inactive products", () => {
+  it("skips deleted products", () => {
     expect(
-      decideBulkWhatsAppApprove({ ...active, reviewStatus: "RESTRICTED" })
-    ).toBe("skip_restricted");
-    expect(decideBulkWhatsAppApprove({ ...active, policyBlocked: true })).toBe(
-      "skip_policy"
-    );
-    expect(decideBulkWhatsAppApprove({ ...active, status: "INACTIVE" })).toBe(
-      "skip_inactive"
-    );
+      decideBulkWhatsAppApprove({
+        deletedAt: new Date(),
+        reviewStatus: "UNREVIEWED",
+        needsReReview: false,
+      })
+    ).toBe("skip_missing");
+  });
+
+  it("stores catalogue auto-approve on later imports", () => {
+    const settings = withWhatsAppAutoApprove('{"heroHeadline":"Tea"}', true);
+    expect(catalogueHasWhatsAppAutoApprove(settings)).toBe(true);
+    expect(JSON.parse(settings).heroHeadline).toBe("Tea");
   });
 });
