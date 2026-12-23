@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin-auth";
 import {
+  approveWhatsAppEligibilityScope,
   bulkSetWhatsAppEligibility,
   getCatalogueEligibilityProgress,
   getWhatsAppEligibilitySummary,
@@ -10,6 +11,7 @@ import {
 import { normalizeWhatsAppCommerceStatus } from "@/lib/whatsapp-cloud/eligibility";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const NO_STORE = { "Cache-Control": "no-store, max-age=0" };
 
@@ -72,6 +74,44 @@ export async function PATCH(req: NextRequest) {
   const reviewerId = session?.user?.id;
   if (!reviewerId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE });
+  }
+
+  const action = typeof record.action === "string" ? record.action.trim() : "";
+  if (action === "approve-catalogue" || action === "approve-all") {
+    const requestedStatus =
+      typeof record.status === "string" ? record.status : "APPROVED";
+    if (normalizeWhatsAppCommerceStatus(requestedStatus) !== "APPROVED") {
+      return NextResponse.json(
+        { error: "Bulk catalogue approve only supports APPROVED." },
+        { status: 400, headers: NO_STORE }
+      );
+    }
+    const environmentId =
+      typeof record.environmentId === "string" ? record.environmentId.trim() : "";
+    if (action === "approve-catalogue" && !environmentId) {
+      return NextResponse.json(
+        { error: "Select a catalogue first." },
+        { status: 400, headers: NO_STORE }
+      );
+    }
+    try {
+      const result = await approveWhatsAppEligibilityScope({
+        environmentId: action === "approve-catalogue" ? environmentId : null,
+        cursor: typeof record.cursor === "string" ? record.cursor : null,
+        notes,
+        reviewerId,
+        reviewerEmail: session.user?.email,
+      });
+      if (!result.ok) {
+        return NextResponse.json({ error: "Catalogue not found." }, { status: 404, headers: NO_STORE });
+      }
+      return NextResponse.json(result, { headers: NO_STORE });
+    } catch (err) {
+      console.error("[admin-whatsapp-eligibility] bulk approve failed", {
+        name: err instanceof Error ? err.name : "Error",
+      });
+      return NextResponse.json({ error: "Bulk approve failed" }, { status: 503, headers: NO_STORE });
+    }
   }
 
   const productIds = Array.isArray(record.productIds)

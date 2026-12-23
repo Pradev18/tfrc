@@ -13,6 +13,10 @@ import {
   type WhatsAppCommerceStatus,
 } from "@/lib/whatsapp-cloud/eligibility";
 import type { Prisma } from "@prisma/client";
+import {
+  decideBulkWhatsAppApprove,
+  WHATSAPP_BULK_APPROVE_BATCH,
+} from "@/lib/whatsapp-eligibility-bulk";
 
 export type EligibilityFilterStatus =
   | "ALL"
@@ -207,31 +211,53 @@ export async function listWhatsAppEligibilityProducts(input: {
 }
 
 export async function getCatalogueEligibilityProgress() {
-  const environments = await prisma.environment.findMany({
-    where: { status: "ACTIVE" },
-    select: { id: true, name: true, slug: true },
-    orderBy: { sortOrder: "asc" },
+  const [environments, totals, approvedRows, restrictedRows] = await Promise.all([
+    prisma.environment.findMany({
+      select: { id: true, name: true, slug: true, status: true },
+      orderBy: { sortOrder: "asc" },
+    }),
+    prisma.product.groupBy({
+      by: ["environmentId"],
+      where: { deletedAt: null },
+      _count: { _all: true },
+    }),
+    prisma.product.groupBy({
+      by: ["environmentId"],
+      where: { deletedAt: null, whatsappEligibility: { status: "APPROVED" } },
+      _count: { _all: true },
+    }),
+    prisma.product.groupBy({
+      by: ["environmentId"],
+      where: { deletedAt: null, whatsappEligibility: { status: "RESTRICTED" } },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const totalByEnv = new Map(totals.map((row) => [row.environmentId, row._count._all]));
+  const approvedByEnv = new Map(
+    approvedRows.map((row) => [row.environmentId, row._count._all])
+  );
+  const restrictedByEnv = new Map(
+    restrictedRows.map((row) => [row.environmentId, row._count._all])
+  );
+
+  return environments.flatMap((env) => {
+    const total = totalByEnv.get(env.id) ?? 0;
+    if (env.status !== "ACTIVE" && total === 0) return [];
+    const approved = approvedByEnv.get(env.id) ?? 0;
+    const restricted = restrictedByEnv.get(env.id) ?? 0;
+    return [
+      {
+        id: env.id,
+        name: env.name,
+        slug: env.slug,
+        total,
+        approved,
+        restricted,
+        unreviewed: Math.max(0, total - approved - restricted),
+      },
+    ];
   });
-  const progress = [];
-  for (const env of environments) {
-    const total = await prisma.product.count({
-      where: { environmentId: env.id, deletedAt: null },
-    });
-    const approved = await prisma.whatsAppProductEligibility.count({
-      where: { status: "APPROVED", product: { environmentId: env.id, deletedAt: null } },
-    });
-    const restricted = await prisma.whatsAppProductEligibility.count({
-      where: { status: "RESTRICTED", product: { environmentId: env.id, deletedAt: null } },
-    });
-    progress.push({
-      ...env,
-      total,
-      approved,
-      restricted,
-      unreviewed: Math.max(0, total - approved - restricted),
-    });
-  }
-  return progress;
 }
 
 export async function setWhatsAppEligibility(input: {
@@ -333,4 +359,146 @@ export async function bulkSetWhatsAppEligibility(input: {
   }
 
   return results;
+}
+
+const bulkApproveInclude = {
+  brand: { select: { name: true } },
+  category: { select: { name: true } },
+  subcategory: { select: { name: true } },
+  whatsappEligibility: true,
+} satisfies Prisma.ProductInclude;
+
+export async function approveWhatsAppEligibilityScope(input: {
+  environmentId?: string | null;
+  cursor?: string | null;
+  notes?: string | null;
+  reviewerId: string;
+  reviewerEmail?: string | null;
+  limit?: number;
+}) {
+  const environmentId = input.environmentId?.trim() || null;
+  if (environmentId) {
+    const catalogue = await prisma.environment.findUnique({
+      where: { id: environmentId },
+      select: { id: true, name: true },
+    });
+    if (!catalogue) {
+      return { ok: false as const, error: "catalogue_not_found" };
+    }
+  }
+
+  const take = Math.min(
+    WHATSAPP_BULK_APPROVE_BATCH,
+    Math.max(1, input.limit ?? WHATSAPP_BULK_APPROVE_BATCH)
+  );
+  const scopeWhere: Prisma.ProductWhereInput = {
+    deletedAt: null,
+    ...(environmentId ? { environmentId } : {}),
+  };
+  const scopeTotal = await prisma.product.count({ where: scopeWhere });
+  const rows = await prisma.product.findMany({
+    where: {
+      ...scopeWhere,
+      ...(input.cursor ? { id: { gt: input.cursor } } : {}),
+    },
+    orderBy: { id: "asc" },
+    take,
+    include: bulkApproveInclude,
+  });
+
+  const reviewer = input.reviewerEmail || input.reviewerId;
+  const now = new Date();
+  const notes = input.notes?.trim() || null;
+  let approved = 0;
+  let alreadyApproved = 0;
+  let skipped = 0;
+  const writes: Prisma.PrismaPromise<unknown>[] = [];
+
+  for (const product of rows) {
+    const fields = productEligibilityFields(product);
+    const review = normalizeWhatsAppCommerceStatus(product.whatsappEligibility?.status);
+    const currentHash = computeWhatsAppContentHash(fields);
+    const storedHash = product.whatsappEligibility?.contentHash ?? null;
+    const decision = decideBulkWhatsAppApprove({
+      status: product.status,
+      deletedAt: product.deletedAt,
+      name: product.name,
+      slug: product.slug,
+      policyBlocked: matchesRestrictedCommercePolicy(collectEligibilityText(fields)),
+      reviewStatus: review,
+      needsReReview: needsWhatsAppReReview({
+        status: review,
+        storedHash,
+        currentHash,
+      }),
+    });
+
+    if (decision === "already_approved") {
+      alreadyApproved += 1;
+      continue;
+    }
+    if (decision !== "approve") {
+      skipped += 1;
+      continue;
+    }
+
+    writes.push(
+      prisma.whatsAppProductEligibility.upsert({
+        where: { productId: product.id },
+        create: {
+          productId: product.id,
+          status: "APPROVED",
+          notes,
+          reviewedAt: now,
+          reviewedBy: reviewer,
+          contentHash: currentHash,
+        },
+        update: {
+          status: "APPROVED",
+          notes,
+          reviewedAt: now,
+          reviewedBy: reviewer,
+          contentHash: currentHash,
+        },
+      })
+    );
+    approved += 1;
+  }
+
+  if (writes.length > 0) {
+    await prisma.$transaction(writes);
+  }
+
+  const nextCursor = rows.length > 0 ? rows[rows.length - 1]!.id : input.cursor ?? null;
+  const done = rows.length < take;
+
+  if (approved > 0 || skipped > 0) {
+    await prisma.auditLog.create({
+      data: {
+        userId: input.reviewerId,
+        action: "WHATSAPP_ELIGIBILITY_BULK_APPROVE",
+        resource: "WhatsAppProductEligibility",
+        resourceId: environmentId ?? "all-catalogues",
+        newValue: JSON.stringify({
+          environmentId,
+          approved,
+          alreadyApproved,
+          skipped,
+          processed: rows.length,
+          done,
+        }),
+      },
+    });
+  }
+
+  return {
+    ok: true as const,
+    approved,
+    alreadyApproved,
+    skipped,
+    processed: rows.length,
+    scopeTotal,
+    nextCursor,
+    done,
+  };
 }

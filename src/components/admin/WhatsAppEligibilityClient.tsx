@@ -49,9 +49,12 @@ export function WhatsAppEligibilityClient() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const limit = 20;
+  const busy = bulkBusy;
 
   const loadSummary = useCallback(async () => {
     try {
@@ -103,7 +106,7 @@ export function WhatsAppEligibilityClient() {
   }, [loadProducts]);
 
   async function applyStatus(next: "APPROVED" | "RESTRICTED" | "UNREVIEWED", ids: string[]) {
-    if (ids.length === 0) return;
+    if (ids.length === 0 || bulkBusy) return;
     setMessage(null);
     setError(null);
     try {
@@ -127,6 +130,80 @@ export function WhatsAppEligibilityClient() {
       await Promise.all([loadSummary(), loadProducts()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Update failed");
+    }
+  }
+
+  async function approveScope(scope: "catalogue" | "all", catalogueId?: string) {
+    if (bulkBusy) return;
+    const targetId = catalogueId || environmentId;
+    if (scope === "catalogue" && !targetId) {
+      setError("Select a catalogue first.");
+      return;
+    }
+    const catalogueName =
+      catalogues.find((catalogue) => catalogue.id === targetId)?.name ?? "this catalogue";
+    const confirmed = window.confirm(
+      scope === "all"
+        ? "Approve every eligible product in all catalogues? Policy-blocked and restricted products will stay blocked."
+        : `Approve every eligible product in ${catalogueName}? Policy-blocked and restricted products will stay blocked.`
+    );
+    if (!confirmed) return;
+
+    setBulkBusy(true);
+    setMessage(null);
+    setError(null);
+    setBulkProgress(scope === "all" ? "Approving all catalogues…" : `Approving ${catalogueName}…`);
+
+    let cursor: string | null = null;
+    let approved = 0;
+    let skipped = 0;
+    let alreadyApproved = 0;
+    let processed = 0;
+    let scopeTotal = 0;
+
+    try {
+      for (let batch = 0; batch < 400; batch += 1) {
+        const res = await fetch("/api/admin/whatsapp-eligibility", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: scope === "all" ? "approve-all" : "approve-catalogue",
+            status: "APPROVED",
+            environmentId: scope === "catalogue" ? targetId : undefined,
+            cursor,
+            notes: notes.trim() || null,
+          }),
+        });
+        const data = await readAdminJson(res, "Bulk approve failed");
+        if (!res.ok) {
+          throw new Error(adminErrorMessage(data, "Bulk approve failed"));
+        }
+        approved += typeof data.approved === "number" ? data.approved : 0;
+        skipped += typeof data.skipped === "number" ? data.skipped : 0;
+        alreadyApproved += typeof data.alreadyApproved === "number" ? data.alreadyApproved : 0;
+        processed += typeof data.processed === "number" ? data.processed : 0;
+        scopeTotal = typeof data.scopeTotal === "number" ? data.scopeTotal : scopeTotal;
+        setBulkProgress(
+          `Approving ${scope === "all" ? "all catalogues" : catalogueName}: ${Math.min(
+            processed,
+            scopeTotal || processed
+          )} of ${scopeTotal || processed}`
+        );
+        if (data.done === true) break;
+        cursor = typeof data.nextCursor === "string" ? data.nextCursor : null;
+        if (!cursor) break;
+      }
+
+      setMessage(
+        `Approved ${approved} product(s). ${alreadyApproved} already approved. ${skipped} skipped (policy, restricted, or inactive).`
+      );
+      await Promise.all([loadSummary(), loadProducts()]);
+    } catch (err) {
+      await Promise.all([loadSummary(), loadProducts()]);
+      setError(err instanceof Error ? err.message : "Bulk approve failed");
+    } finally {
+      setBulkBusy(false);
+      setBulkProgress(null);
     }
   }
 
@@ -157,22 +234,47 @@ export function WhatsAppEligibilityClient() {
         </p>
       )}
 
-      {catalogues.length > 0 && (
-        <div className="rounded-xl border border-border bg-surface p-4">
-          <h2 className="text-sm font-semibold text-primary">Catalogue review progress</h2>
+      <div className="rounded-xl border border-border bg-surface p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-primary">Catalogue review progress</h2>
+            <p className="mt-1 text-xs text-text-muted">
+              Approve one catalogue, or approve every catalogue in one click.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={busy || catalogues.length === 0}
+            onClick={() => void approveScope("all")}
+          >
+            {bulkBusy ? "Approving…" : "Approve all catalogues"}
+          </button>
+        </div>
+        {catalogues.length > 0 && (
           <ul className="mt-3 divide-y divide-border text-sm">
             {catalogues.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>{c.name}</span>
-                <span className="text-text-muted">
-                  {c.approved}/{c.total} approved · {c.unreviewed} unreviewed · {c.restricted}{" "}
-                  restricted
-                </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-text-muted">
+                    {c.approved}/{c.total} approved · {c.unreviewed} unreviewed · {c.restricted}{" "}
+                    restricted
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary px-3 py-1 text-xs"
+                    disabled={busy || c.total === 0}
+                    onClick={() => void approveScope("catalogue", c.id)}
+                  >
+                    Approve this catalogue
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
-        </div>
-      )}
+        )}
+      </div>
 
       <div className="rounded-xl border border-border bg-surface p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
@@ -240,7 +342,7 @@ export function WhatsAppEligibilityClient() {
             type="button"
             className="btn-primary"
             onClick={() => void applyStatus("APPROVED", [...selected])}
-            disabled={selected.size === 0}
+            disabled={selected.size === 0 || busy}
           >
             Approve selected
           </button>
@@ -248,7 +350,7 @@ export function WhatsAppEligibilityClient() {
             type="button"
             className="btn-secondary"
             onClick={() => void applyStatus("RESTRICTED", [...selected])}
-            disabled={selected.size === 0}
+            disabled={selected.size === 0 || busy}
           >
             Restrict selected
           </button>
@@ -256,12 +358,29 @@ export function WhatsAppEligibilityClient() {
             type="button"
             className="btn-secondary"
             onClick={() => void applyStatus("UNREVIEWED", [...selected])}
-            disabled={selected.size === 0}
+            disabled={selected.size === 0 || busy}
           >
             Reset selected
           </button>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={!environmentId || busy}
+            onClick={() => void approveScope("catalogue")}
+          >
+            Approve this catalogue
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={busy || catalogues.length === 0}
+            onClick={() => void approveScope("all")}
+          >
+            Approve all catalogues
+          </button>
         </div>
 
+        {bulkProgress && <p className="mt-3 text-sm text-primary">{bulkProgress}</p>}
         {message && <p className="mt-3 text-sm text-primary">{message}</p>}
         {error && <p className="mt-3 text-sm text-error">{error}</p>}
 
@@ -366,7 +485,7 @@ export function WhatsAppEligibilityClient() {
                       <button
                         type="button"
                         className="text-left text-xs text-primary hover:underline"
-                        disabled={p.policyBlocked}
+                        disabled={p.policyBlocked || busy}
                         onClick={() => void applyStatus("APPROVED", [p.id])}
                       >
                         Approve
@@ -374,6 +493,7 @@ export function WhatsAppEligibilityClient() {
                       <button
                         type="button"
                         className="text-left text-xs text-primary hover:underline"
+                        disabled={busy}
                         onClick={() => void applyStatus("RESTRICTED", [p.id])}
                       >
                         Restrict
@@ -381,6 +501,7 @@ export function WhatsAppEligibilityClient() {
                       <button
                         type="button"
                         className="text-left text-xs text-primary hover:underline"
+                        disabled={busy}
                         onClick={() => void applyStatus("UNREVIEWED", [p.id])}
                       >
                         Reset
