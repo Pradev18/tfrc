@@ -5,10 +5,10 @@ import { getRequestSiteUrl } from "@/lib/site-config";
 import {
   LOGIN_APPROVAL_TTL_MS,
   adminEmailApprovalRequired,
+  checkAdminCredentials,
   hashLoginToken,
   loginRequestIp,
   newLoginToken,
-  verifyAdminCredentials,
 } from "@/lib/admin-login-approval";
 import { sendAdminLoginApprovalEmail } from "@/lib/admin-login-mail.server";
 
@@ -30,18 +30,31 @@ export async function POST(req: NextRequest) {
   }
 
   const ipAddress = loginRequestIp(req.headers);
-  const user = await verifyAdminCredentials(
+  const checked = await checkAdminCredentials(
     body.data.email,
     body.data.password,
     ipAddress
   );
   // Critical: no approval row and no email for invalid credentials.
-  if (!user) {
+  if (checked.status === "locked") {
     return NextResponse.json(
-      { error: "Invalid email or password" },
+      { error: checked.error },
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(checked.retryAfterSeconds),
+        },
+      }
+    );
+  }
+  if (checked.status !== "ok") {
+    return NextResponse.json(
+      { error: checked.error },
       { status: 401, headers: { "Cache-Control": "no-store" } }
     );
   }
+  const user = checked.user;
 
   if (!adminEmailApprovalRequired()) {
     return NextResponse.json(

@@ -2,8 +2,13 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/db";
 import {
+  adminLoginErrorMessage,
+  decideAdminLogin,
+  type AdminLoginDecision,
+} from "@/lib/admin-login-decision";
+import {
   clearLoginFailures,
-  isLoginBlocked,
+  loginLockRemainingMs,
   recordLoginFailure,
 } from "@/lib/login-throttle";
 import { SEALED_ADMIN_PASSWORD_HASH } from "@/lib/admin-password-seal";
@@ -20,6 +25,11 @@ export type VerifiedAdminCredentials = {
   name: string | null;
   roles: string[];
 };
+
+export type AdminCredentialCheck =
+  | { status: "ok"; user: VerifiedAdminCredentials }
+  | { status: "invalid"; error: string }
+  | { status: "locked"; error: string; retryAfterSeconds: number };
 
 export function adminEmailApprovalRequired(): boolean {
   if (process.env.ADMIN_EMAIL_APPROVAL_REQUIRED === "false") return false;
@@ -52,26 +62,25 @@ export function safeTokenEqual(token: string, expectedHash: string): boolean {
 }
 
 /**
- * Verifies the same credentials used by NextAuth. Invalid credentials are
- * throttled and return null; callers must never send approval email on null.
+ * Verifies admin credentials. A correct password is accepted even if earlier
+ * failures locked the email or IP. Callers must never send approval email
+ * unless status is "ok".
  */
-export async function verifyAdminCredentials(
+export async function checkAdminCredentials(
   emailInput: string,
   passwordInput: string,
   ipAddress: string
-): Promise<VerifiedAdminCredentials | null> {
+): Promise<AdminCredentialCheck> {
   const email = String(emailInput ?? "").trim().toLowerCase();
-  const password = String(passwordInput ?? "");
-  if (!email || !password || email.length > 254 || password.length > 256) return null;
+  const password = String(passwordInput ?? "").trim();
+  if (!email || !password || email.length > 254 || password.length > 256) {
+    return { status: "invalid", error: adminLoginErrorMessage("invalid") };
+  }
 
   // Keep sealed portal password intact before any credential check.
   await enforceSealedAdminPassword();
 
-  if (await isLoginBlocked(email, ipAddress)) {
-    await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
-    return null;
-  }
-
+  const blockedMs = await loginLockRemainingMs(email, ipAddress);
   const user = await prisma.user.findUnique({
     where: { email },
     include: { roles: { include: { role: true } } },
@@ -82,20 +91,60 @@ export async function verifyAdminCredentials(
   );
   const roles = user?.roles.map((assignment) => assignment.role.name) ?? [];
   const isAdmin = roles.some((role) => ADMIN_ROLES.has(role));
+  const credentialsValid = Boolean(user?.isActive && valid && isAdmin);
+  const decision: AdminLoginDecision = decideAdminLogin({
+    blocked: blockedMs > 0,
+    credentialsValid,
+  });
 
-  if (!user || !user.isActive || !valid || !isAdmin) {
-    await recordLoginFailure(email, ipAddress);
-    return null;
+  if (decision === "accept" && user) {
+    // Valid credentials always clear prior lockouts so a real login request proceeds.
+    await clearLoginFailures(email, ipAddress);
+    return {
+      status: "ok",
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        roles,
+      },
+    };
   }
 
-  // Valid credentials always clear prior lockouts so a real login request proceeds.
-  await clearLoginFailures(email, ipAddress);
-  return {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    roles,
-  };
+  if (decision === "locked") {
+    const retryAfterSeconds = Math.max(1, Math.ceil(blockedMs / 1000));
+    return {
+      status: "locked",
+      error: adminLoginErrorMessage("locked", retryAfterSeconds),
+      retryAfterSeconds,
+    };
+  }
+
+  await recordLoginFailure(email, ipAddress);
+  const lockedAfterFailureMs = await loginLockRemainingMs(email, ipAddress);
+  if (lockedAfterFailureMs > 0) {
+    const retryAfterSeconds = Math.max(1, Math.ceil(lockedAfterFailureMs / 1000));
+    return {
+      status: "locked",
+      error: adminLoginErrorMessage("locked", retryAfterSeconds),
+      retryAfterSeconds,
+    };
+  }
+
+  return { status: "invalid", error: adminLoginErrorMessage("invalid") };
+}
+
+/**
+ * Verifies the same credentials used by NextAuth. Invalid credentials are
+ * throttled and return null; callers must never send approval email on null.
+ */
+export async function verifyAdminCredentials(
+  emailInput: string,
+  passwordInput: string,
+  ipAddress: string
+): Promise<VerifiedAdminCredentials | null> {
+  const result = await checkAdminCredentials(emailInput, passwordInput, ipAddress);
+  return result.status === "ok" ? result.user : null;
 }
 
 /** Atomically consumes a previously approved one-time login grant. */

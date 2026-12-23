@@ -58,8 +58,8 @@ function LoginForm() {
 
       if (data.status === "APPROVED") {
         const result = await signIn("credentials", {
-          email,
-          password,
+          email: email.trim(),
+          password: password.trim(),
           approvalGrant: input.grantToken,
           redirect: false,
           callbackUrl,
@@ -89,7 +89,7 @@ function LoginForm() {
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: email.trim(), password: password.trim() }),
       });
       const data = (await response.json().catch(() => ({}))) as {
         approvalRequired?: boolean;
@@ -104,8 +104,8 @@ function LoginForm() {
       }
       if (data.approvalRequired === false) {
         const result = await signIn("credentials", {
-          email,
-          password,
+          email: email.trim(),
+          password: password.trim(),
           redirect: false,
           callbackUrl,
         });

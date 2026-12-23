@@ -15,13 +15,25 @@ function keysFor(email: string, ipAddress: string): string[] {
   return [hashKey("email", email), hashKey("ip", ipAddress)];
 }
 
-export async function isLoginBlocked(email: string, ipAddress: string): Promise<boolean> {
-  const now = new Date();
+export async function loginLockRemainingMs(
+  email: string,
+  ipAddress: string
+): Promise<number> {
+  const now = Date.now();
   const attempts = await prisma.loginThrottle.findMany({
     where: { id: { in: keysFor(email, ipAddress) } },
     select: { lockedUntil: true },
   });
-  return attempts.some((attempt) => attempt.lockedUntil && attempt.lockedUntil > now);
+  let remaining = 0;
+  for (const attempt of attempts) {
+    if (!attempt.lockedUntil) continue;
+    remaining = Math.max(remaining, attempt.lockedUntil.getTime() - now);
+  }
+  return Math.max(0, remaining);
+}
+
+export async function isLoginBlocked(email: string, ipAddress: string): Promise<boolean> {
+  return (await loginLockRemainingMs(email, ipAddress)) > 0;
 }
 
 export async function recordLoginFailure(email: string, ipAddress: string): Promise<void> {
